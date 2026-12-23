@@ -1,6 +1,6 @@
 # 朝词浅阅 · English Learning
 
-> 一款纯净、高级的英语学习网站：**SRS 背单词 + 每日一读 + AI 学习日报**，桌面与移动端同样优雅。
+> 一款纯净、高级的英语学习网站：**SRS 背单词 + 每日一读 + AI 学习日报 + 每日奖励**，桌面与移动端同样优雅。
 
 瑞士水疗极简设计（Swiss Spa）——松柏绿品牌色、纯白/暖灰背景、Lucide 图标、克制协调的调色板。
 
@@ -14,6 +14,7 @@
 | **每日一读** | 每天推送 1 篇适配词汇水平的短文（LLM 生成并缓存）；难度 3 档自适应；朗读/遮罩/全文翻译/划词查词；今日小测联动 SRS |
 | **AI 学习日报** | 每日自动汇总学习数据，LLM 生成洞察与建议（无密钥时走内置降级模板） |
 | **打卡闭环** | 背词完成自动打卡；连续打卡、学习数据总览 |
+| **每日奖励** | 每日任务积分（打卡/背词/阅读/小测）、连续打卡里程碑奖励、积分兑换称号与装饰、佩戴称号展示、每日晨语与到账反馈；结算幂等，防重复发放 |
 | **主题** | 浅色/深色切换，保存到 `localStorage`；全无衬线、响应式布局 |
 
 ## 🛠 技术栈
@@ -33,6 +34,9 @@
 │   ├── app/api/v1/english.py
 │   ├── app/services/english/   # 英语业务（SRS/每日一读/AI日报）
 │   └── scripts/           # 词库导入 / 数据走查等工具
+├── docs/                  # 设计文档、实施计划与开发实录
+│   ├── blog/              # 功能迭代开发实录
+│   └── superpowers/       # specs 设计文档 + plans 实施计划
 ├── english-learning/      # Vue 3 前端
 │   ├── src/views/         # 首页 / 词笺 / 浅读 / 归处
 │   └── deploy/            # 生产部署（nginx.conf / DEPLOY.md）
@@ -74,7 +78,7 @@ npm install
 npm run dev
 ```
 
-访问 **http://localhost:5174**，登录 **english_admin / 123456**（或注册新账号）。
+访问 **http://localhost:5174**，注册新账号后即可使用。首次启动会自动播种管理员账号，部署到公网前请务必修改其默认密码，不要在公开文档中记录真实凭据。
 
 ## ⚙️ LLM 配置（可选）
 
@@ -102,6 +106,10 @@ cd english-learning && npm test
 ## 🚢 部署
 
 生产部署（Nginx 托管前端 + 反向代理后端）见 [`english-learning/deploy/DEPLOY.md`](english-learning/deploy/DEPLOY.md)。
+
+## 📝 近期更新
+
+- **2026-08-14**：每日奖励系统上线——每日任务积分、里程碑奖励、兑换站与称号佩戴，开发实录见 [`docs/blog/2026-08-14-daily-rewards-dev-journey.md`](docs/blog/2026-08-14-daily-rewards-dev-journey.md)。
 
 ## 📖 数据来源
 
