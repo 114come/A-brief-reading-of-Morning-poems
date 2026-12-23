@@ -1,0 +1,6 @@
+# 可选重型依赖：AI 知识库 / Agent / 工作流模块用，英语学习不需要。
+# 需要时：pip install -r requirements-ai.txt 后重启后端。
+numpy>=1.26.0
+qdrant-client>=1.9.0
+sentence-transformers>=3.0.0
+pypdf>=4.0.0

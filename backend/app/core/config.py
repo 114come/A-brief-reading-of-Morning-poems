@@ -1,14 +1,22 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/ 目录（.env 固定放这里，与启动时的工作目录无关）
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    # 本地模式：设置后优先于下方 MySQL 配置，如
+    # DATABASE_URL=sqlite:///data/chaoci.db（相对路径以 backend/ 为基准）
+    DATABASE_URL: str = ""
 
     # Master DB
     MASTER_DB_HOST: str = "localhost"
@@ -61,10 +69,23 @@ class Settings(BaseSettings):
 
     @property
     def MASTER_DATABASE_URL(self) -> str:
+        if self.DATABASE_URL:
+            url = self.DATABASE_URL
+            # sqlite 相对路径统一锚定到 backend/，避免随启动目录漂移
+            prefix = "sqlite:///"
+            if url.startswith(prefix) and not url.startswith("sqlite:////"):
+                rel = url[len(prefix):]
+                if rel and rel != ":memory:" and not Path(rel).is_absolute():
+                    return prefix + str(BACKEND_DIR / rel)
+            return url
         return (
             f"mysql+pymysql://{self.MASTER_DB_USER}:{self.MASTER_DB_PASSWORD}"
             f"@{self.MASTER_DB_HOST}:{self.MASTER_DB_PORT}/{self.MASTER_DB_NAME}"
         )
+
+    @property
+    def IS_SQLITE(self) -> bool:
+        return self.MASTER_DATABASE_URL.startswith("sqlite")
 
     @property
     def REDIS_URL(self) -> str:

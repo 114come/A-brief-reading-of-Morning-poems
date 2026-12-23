@@ -26,13 +26,52 @@ class Base(DeclarativeBase):
     pass
 
 
-# 主库引擎（租户元数据）
-master_engine = create_engine(
-    settings.MASTER_DATABASE_URL,
-    pool_pre_ping=True,
-    pool_recycle=3600,
-    echo=settings.APP_ENV == "development",
-)
+# 主库引擎（租户元数据）；SQLite 本地模式与 MySQL 生产模式共用同一套模型
+if settings.IS_SQLITE:
+    from pathlib import Path
+
+    _db_path = settings.MASTER_DATABASE_URL.removeprefix("sqlite:///")
+    if _db_path and _db_path != ":memory:":
+        Path(_db_path).parent.mkdir(parents=True, exist_ok=True)
+    master_engine = create_engine(
+        settings.MASTER_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        echo=settings.APP_ENV == "development",
+    )
+else:
+    master_engine = create_engine(
+        settings.MASTER_DATABASE_URL,
+        pool_pre_ping=True,
+        pool_recycle=3600,
+        echo=settings.APP_ENV == "development",
+    )
+
+
+def init_local_database() -> None:
+    """SQLite 本地模式：免迁移直接建表（MySQL 模式仍走 Alembic）。"""
+    if not settings.IS_SQLITE:
+        return
+    # 导入模型以注册到 Base.metadata（与 alembic/env.py 保持一致）；
+    # 可选 AI 模块缺重型依赖时跳过其表，核心表（租户/英语）必须成功。
+    from importlib import import_module
+
+    for mod in (
+        "app.services.tenant.models",
+        "app.services.english.models",
+        "app.services.model.models",
+        "app.services.ai.models",
+        "app.services.ai.agent_engine.models",
+        "app.services.ai.knowledge_base.models",
+        "app.services.ai.memory.models",
+        "app.services.ai.workflow.models",
+    ):
+        try:
+            import_module(mod)
+        except ModuleNotFoundError:
+            if mod in ("app.services.tenant.models", "app.services.english.models"):
+                raise
+
+    Base.metadata.create_all(bind=master_engine)
 
 MasterSessionLocal = sessionmaker(
     autocommit=False,

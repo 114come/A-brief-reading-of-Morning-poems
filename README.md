@@ -47,27 +47,29 @@
 
 ### 前置
 
-- Python 3.11+ · Node 22+ · MySQL 8（运行在 3306）
+- Python 3.11+ · Node 22+（**不需要 MySQL**，本地默认 SQLite）
 
-### 一键启动（Windows）
+### 一键启动
 
-双击根目录 `start.bat`，或命令行：
-
-```bat
-start.bat          # 检测并拉起 MySQL / 后端(8001) / 前端(5174)，自动开浏览器
-start.bat nobrowser
-```
-
-> 首次启动后端会自动执行数据库迁移并播种：9 本词书 + 3.9 万词库 + 管理员账号。
-> 若 MySQL 未运行，请**以管理员身份**运行本脚本。
-
-### 手动启动
+Windows 双击根目录 `start.bat`；Linux/macOS：
 
 ```bash
-# 1. 配置后端
+./start.sh            # 或 ./start.sh nobrowser
+```
+
+脚本会自动完成：检查 Python/Node → 创建 venv 并装后端依赖（首次）→ 装前端依赖（首次）→ 生成 `backend/.env`（SQLite 本地模式 + 随机密钥）→ 启动后端(8001)/前端(5174) 并等待健康检查 → 打开浏览器。之后每次双击即可，已运行的服务不会重复启动。
+
+> 首次启动自动建表并播种：9 本词书 + 3.9 万词库 + 管理员账号；数据保存在 `backend/data/chaoci.db`。
+> 已有 `backend/.env` 时脚本不会覆盖；想继续用 MySQL 的保持原配置即可。
+
+### 手动启动 / MySQL 模式
+
+```bash
+# 1. 配置后端（本地 SQLite：DATABASE_URL=sqlite:///data/chaoci.db；
+#    MySQL：按 .env.example 填 MASTER_DB_* 并先建库、跑迁移）
 cd backend
-cp .env.example .env     # 按需修改 MASTER_DB_* 等
-python -m alembic upgrade head
+cp .env.example .env
+python -m alembic upgrade head   # 仅 MySQL 模式需要
 
 # 2. 启动后端（端口 8001）
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
