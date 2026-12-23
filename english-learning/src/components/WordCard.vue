@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { Volume2 } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Eye, Volume2 } from 'lucide-vue-next'
 import type { Word } from '@/types'
+import { isEditableTarget, wordCardKeyAction } from '@/composables/wordCardKeys'
 
 const props = defineProps<{
   word: Word
@@ -33,13 +34,63 @@ function speakUK(): void {
   speak('en-GB')
 }
 
+// 先回忆、后翻卡：默认隐藏释义/例句/搭配，翻卡后才能自评
+const revealed = ref(false)
+// 防重复作答：同一单词只 emit 一次 answer
+const answered = ref(false)
+
+function reveal(): void {
+  revealed.value = true
+}
+
+function answer(known: boolean): void {
+  if (!revealed.value || answered.value) return
+  answered.value = true
+  emit('answer', known)
+}
+
+function speakPreferred(): void {
+  if (props.pronunciation === 'uk') speakUK()
+  else speakUS()
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (isEditableTarget(e.target)) return
+  const action = wordCardKeyAction(e.key, revealed.value)
+  if (!action) return
+  e.preventDefault()
+  if (action === 'reveal') reveal()
+  else if (action === 'speak') speakPreferred()
+  else answer(action === 'known')
+}
+
+// 空格 keyup 默认会激活聚焦中的按钮，拦截以免翻卡后误触作答
+function onKeyup(e: KeyboardEvent): void {
+  if (e.key === ' ' && !isEditableTarget(e.target)) e.preventDefault()
+}
+
 onMounted(() => {
-  if (props.autoplay) speakUS()
+  if (props.autoplay) speakPreferred()
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keyup', onKeyup)
 })
 
 onBeforeUnmount(() => {
   if (canSpeak) window.speechSynthesis.cancel()
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keyup', onKeyup)
 })
+
+// 切换单词：复位为未翻卡，并按设置自动发音
+watch(
+  () => props.word.id,
+  () => {
+    revealed.value = false
+    answered.value = false
+    if (props.autoplay) speakPreferred()
+  },
+)
 
 const examples = computed(() => {
   const list: string[] = []
@@ -50,38 +101,55 @@ const examples = computed(() => {
 </script>
 
 <template>
-  <div class="word-card card card-pad">
+  <div class="word-card card card-pad" @click="reveal">
     <div class="word-top">
       <div class="word-en">{{ word.word }}</div>
       <div v-if="word.phonetic" class="word-phonetic">{{ word.phonetic }}</div>
       <div class="audio-row">
-        <button class="audio-btn" type="button" title="美式发音" @click="speakUS">
+        <button class="audio-btn" type="button" title="美式发音" @click.stop="speakUS">
           <Volume2 :size="14" :stroke-width="2" />美
         </button>
-        <button class="audio-btn" type="button" title="英式发音" @click="speakUK">
+        <button class="audio-btn" type="button" title="英式发音" @click.stop="speakUK">
           <Volume2 :size="14" :stroke-width="2" />英
         </button>
       </div>
     </div>
 
-    <div class="word-def">
-      <span v-if="word.pos" class="word-pos">{{ word.pos }}</span>{{ word.definition }}
-    </div>
-
-    <div v-if="examples.length" class="examples">
-      <div v-for="(ex, i) in examples" :key="i" class="example">
-        <span class="ex-num">{{ i + 1 }}</span>{{ ex }}
+    <template v-if="revealed">
+      <div class="word-def">
+        <span v-if="word.pos" class="word-pos">{{ word.pos }}</span>{{ word.definition }}
       </div>
-    </div>
 
-    <div v-if="word.phrase" class="phrase">
-      <span class="phrase-label">搭配</span>{{ word.phrase }}
-    </div>
+      <div v-if="examples.length" class="examples">
+        <div v-for="(ex, i) in examples" :key="i" class="example">
+          <span class="ex-num">{{ i + 1 }}</span>{{ ex }}
+        </div>
+      </div>
 
-    <div class="answer-row">
-      <button class="btn btn-primary answer-btn" type="button" @click="emit('answer', false)">不认识</button>
-      <button class="btn btn-success answer-btn" type="button" @click="emit('answer', true)">认识</button>
-    </div>
+      <div v-if="word.phrase" class="phrase">
+        <span class="phrase-label">搭配</span>{{ word.phrase }}
+      </div>
+
+      <div class="answer-row">
+        <button class="btn btn-primary answer-btn" type="button" :disabled="answered" @click.stop="answer(false)">
+          不认识
+        </button>
+        <button class="btn btn-success answer-btn" type="button" :disabled="answered" @click.stop="answer(true)">
+          认识
+        </button>
+      </div>
+      <div class="key-hint">快捷键：1 / ← 不认识 · 2 / → 认识 · P 发音</div>
+    </template>
+
+    <template v-else>
+      <div class="recall-hint">先想一想这个词的意思，再翻卡核对</div>
+      <div class="answer-row">
+        <button class="btn btn-primary answer-btn reveal-btn" type="button" @click.stop="reveal">
+          <Eye :size="16" :stroke-width="2" />显示释义
+        </button>
+      </div>
+      <div class="key-hint">点击卡片或按空格翻卡 · P 发音</div>
+    </template>
   </div>
 </template>
 
@@ -223,5 +291,24 @@ const examples = computed(() => {
 .btn-success:hover:not(:disabled) {
   background: var(--primary-2);
   box-shadow: 0 4px 14px var(--success-soft);
+}
+
+.recall-hint {
+  margin-top: 28px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.key-hint {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-3, var(--text-2));
 }
 </style>
